@@ -209,6 +209,8 @@ footer p{margin:3px 0}
 .toast.long{width:max-content;max-width:min(560px,calc(100vw - 32px));border-radius:12px;padding:11px 15px;font-size:12px;line-height:1.65;text-align:left;white-space:pre-line}
 .vcell{cursor:pointer}
 .vcell:focus-visible{outline:2px solid #b9cdf0;outline-offset:2px;border-radius:6px}
+.stat[data-purpose],.hash-row[data-purpose],.ip-detail-item[data-purpose]{cursor:pointer}
+.stat[data-purpose]:focus-visible,.hash-row[data-purpose]:focus-visible,.ip-detail-item[data-purpose]:focus-visible{outline:2px solid #b9cdf0;outline-offset:2px;border-radius:6px}
 
 @keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(430%)}}
 @keyframes pulse{50%{opacity:.4}}
@@ -1019,16 +1021,16 @@ function renderHero() {
     ? `<span>${total} 项 · ${formatDuration(META.durationMs)}</span>`
     : `<span>采集中 · ${total} 项</span>`;
 
-  const hashBlock = (label, val, primary) => {
+  const hashBlock = (label, val, primary, key) => {
     const body = val
       ? `<code class="hash-value">${esc(val)}</code><button class="copy" data-copy="${esc(val)}">复制</button>`
       : `<span class="skeleton sk-line"></span>`;
-    return `<div class="hash-row${primary ? ' primary' : ''}"><span class="hash-label">${esc(label)}</span>${body}</div>`;
+    return `<div class="hash-row${primary ? ' primary' : ''}" data-purpose="hash:${esc(key)}" tabindex="0"><span class="hash-label">${esc(label)}</span>${body}</div>`;
   };
 
   const gen = META.generatedAt ? new Date(META.generatedAt).toLocaleString() : '—';
   const miniHtml = minis.length
-    ? `<div class="mini">${minis.map(([k, v]) => `<span class="chip mono" title="${esc(v)}">${esc(k)} ${esc(v.slice(0, 10))}…<button class="copy" data-copy="${esc(v)}">复制</button></span>`).join('')}</div>`
+    ? `<div class="mini">${minis.map(([k, v]) => `<span class="chip mono" data-purpose="hash:mini:${esc(k)}" title="${esc(v)}">${esc(k)} ${esc(v.slice(0, 10))}…<button class="copy" data-copy="${esc(v)}">复制</button></span>`).join('')}</div>`
     : '';
 
   const field = (v) => (v === null || v === undefined || v === '') ? `<span class="na">${geo ? '未提供' : '查询中'}</span>` : esc(v);
@@ -1081,7 +1083,7 @@ function renderHero() {
         </button>
       </div>
       <div class="ip-detail-grid">
-        ${detailItems.map(([k, v, raw]) => `<div class="ip-detail-item"><b>${esc(k)}</b>${raw ? v : `<span>${field(v)}</span>`}</div>`).join('')}
+        ${detailItems.map(([k, v, raw]) => `<div class="ip-detail-item" data-purpose="geo:${esc(k)}" tabindex="0"><b>${esc(k)}</b>${raw ? v : `<span>${field(v)}</span>`}</div>`).join('')}
       </div>
       ${ipMapHtml(geo)}
     </div>`;
@@ -1095,13 +1097,13 @@ function renderHero() {
           ${liveNote}
         </div>
         <div class="stat-grid">
-          ${stats.map(([k, v]) => `<div class="stat${k === '网络IP' ? ' stat-ip' : ''}"><b>${esc(k)}</b><span>${k === '网络IP' && (ipv4 || ipv6) ? (ipAddrLink(v) || esc(v || '—')) : esc(v || '—')}</span></div>`).join('')}
+          ${stats.map(([k, v]) => `<div class="stat${k === '网络IP' ? ' stat-ip' : ''}" data-purpose="stat:${esc(k)}" tabindex="0"><b>${esc(k)}</b><span>${k === '网络IP' && (ipv4 || ipv6) ? (ipAddrLink(v) || esc(v || '—')) : esc(v || '—')}</span></div>`).join('')}
         </div>
         ${ipDetail}
       </div>
       <div class="fingerprint-card">
-        ${hashBlock('设备指纹 · SHA-256（不含 UA）', h.stable, true)}
-        ${hashBlock('综合指纹（含 UA 版本）', h.composite, false)}
+        ${hashBlock('设备指纹 · SHA-256（不含 UA）', h.stable, true, 'stable')}
+        ${hashBlock('综合指纹（含 UA 版本）', h.composite, false, 'composite')}
       </div>
     </div>
     ${miniHtml}`;
@@ -1820,6 +1822,38 @@ const CONTEXT_PURPOSE = {
   '网络|公网 IPv4': '用于判断当前网络出口地址和归属；由外部接口实时查询，会随网络切换变化。'
 };
 
+const STAT_PURPOSE = {
+  浏览器: '顶部概览显示的浏览器品牌与版本，来自 UA-CH/UA 解析；用于快速确认当前渲染版本，不等同于内核名称。',
+  内核: '浏览器排版引擎及版本线索，决定 CSS/JS 能力差异；同一内核可能被不同浏览器使用。',
+  系统: '操作系统平台与版本线索，用于判断桌面/移动适配、字体渲染和快捷键差异。',
+  设备: '设备类别与 UA-CH mobile 结果；非移动设备通常表示台式机或笔记本，不代表具体型号。',
+  屏幕: 'CSS 像素下的屏幕尺寸与设备像素比 DPR；与浏览器窗口内视口、物理分辨率不是同一口径。',
+  GPU: 'WebGL 报告的 GPU 型号、驱动或软件渲染器；影响图形性能、渲染路径和指纹特征。',
+  语言: '浏览器首选语言标签；影响页面语言协商和格式化，不代表用户所在国家或 IP 归属。',
+   网络IP: '当前公网出口 IP；用于确认网络归属和出口位置，可能与设备定位、账号归属地不同。'
+};
+
+const GEO_PURPOSE = {
+  网络服务商: '公网 IP 对应的运营商或托管服务商名称；由 IP 归属库返回，可能与宽带账单名称不同。',
+  '位置（归属地）': 'IP 归属库给出的国家与省级地区组合；用于粗粒度定位，不等同于设备 GPS 位置。',
+  区: 'IP 归属库给出的区县字段；部分 IP 只到城市或省份，未提供时显示为空。',
+  街道: 'IP 归属库给出的街道或地址描述；精度有限，不能当作真实住址。',
+  经度: 'IP 归属地估算的经度，单位为度；仅用于地图落点，精度通常低于 GPS。',
+  纬度: 'IP 归属地估算的纬度，单位为度；仅用于地图落点，精度通常低于 GPS。',
+  ASN: '该 IP 所属的自治系统编号；用于识别网络运营方和路由归属。',
+  时区: 'IP 归属库推断的时区；可能与设备系统时区不同，仅作参考。'
+};
+
+const HASH_PURPOSE = {
+  stable: '不含 UA 版本的设备指纹哈希；用于观察浏览器配置是否稳定，配置相同可能碰撞，不能作为身份凭证。',
+  composite: '包含 UA 版本的综合指纹哈希；浏览器升级或配置变化会改变结果，用于对比整体环境差异。',
+  'mini:Canvas': 'Canvas 绘制结果的短哈希；反映图形栈、字体和抗锯齿差异，常用于浏览器指纹。',
+  'mini:Audio': 'AudioContext 音频渲染结果的短哈希；反映音频栈和采样处理差异。',
+  'mini:WebGL': 'WebGL 渲染参数的短哈希；反映 GPU、驱动和图形能力差异。',
+  'mini:Fonts': '可用字体集合的短哈希；反映系统字体安装情况，字体列表会影响排版和指纹。',
+  'mini:Layout': '布局测量结果的短哈希；反映字体度量、滚动条和视口布局差异。'
+};
+
 const CHIP_PURPOSE = {
   "EXT_clip_control": "提供独立裁剪控制，用于更灵活地限制绘制区域。",
   "EXT_color_buffer_float": "允许浮点颜色缓冲区，用于 HDR 和高精度渲染。",
@@ -1979,6 +2013,22 @@ function chipPurpose(label, chip, hint) {
 }
 
 function valuePurpose(cell, target) {
+  const owner = (target || cell).closest('[data-purpose]');
+  if (owner) {
+    const key = owner.dataset.purpose || '';
+    const [kind, ...parts] = key.split(':');
+    const name = parts.join(':');
+    if (kind === 'stat' && STAT_PURPOSE[name]) {
+      return `顶部概览 · ${name}\n${STAT_PURPOSE[name]}`;
+    }
+    if (kind === 'hash' && HASH_PURPOSE[name]) {
+      const title = name.startsWith('mini:') ? `指纹分项 · ${name.slice(5)}` : (name === 'stable' ? '指纹 · 设备指纹' : '指纹 · 综合指纹');
+      return `${title}\n${HASH_PURPOSE[name]}`;
+    }
+    if (kind === 'geo' && GEO_PURPOSE[name]) {
+      return `网络IP 详情 · ${name}\n${GEO_PURPOSE[name]}`;
+    }
+  }
   const row = cell.closest('.row');
   if (!row) return '';
   const label = row.querySelector('.label') ? row.querySelector('.label').innerText.trim() : '';
@@ -2062,6 +2112,12 @@ function collapseAll() {
 }
 
 document.addEventListener('click', (e) => {
+  const purposeEl = e.target.closest('[data-purpose]');
+  if (purposeEl && !e.target.closest('button, input, textarea, select, a')) {
+    const msg = valuePurpose(purposeEl, e.target);
+    if (msg) showToast(msg, 6000, true);
+    return;
+  }
   const cell = e.target.closest('.vcell');
   if (cell && !e.target.closest('button, input, textarea, select')) {
     const msg = valuePurpose(cell, e.target);
@@ -2099,10 +2155,12 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.classList.contains('vcell')) return;
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const target = e.target.closest('.vcell, [data-purpose]');
+  if (!target) return;
   if (e.target.closest('a, button, input, textarea, select')) return;
   e.preventDefault();
-  const msg = valuePurpose(e.target, e.target);
+  const msg = valuePurpose(target, e.target);
   if (msg) showToast(msg, 6000, true);
 });
 
