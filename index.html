@@ -334,9 +334,9 @@ const SEC_DEFS = [
   { id: 'locale', title: '语言与时区', desc: 'Intl 区域、时区、夏令时、日期/数字/货币格式。' },
   { id: 'graphics', title: '图形能力', desc: 'WebGL 参数、扩展、着色器精度；WebGPU 适配器信息。' },
   { id: 'hashes', title: '指纹哈希', desc: 'Canvas、音频、WebGL、字体、布局与综合指纹，全部在本机计算。' },
-  { id: 'fonts', title: '字体检测', desc: '通过 Canvas 文本宽度差异检测字体是否可用。' },
+  { id: 'fonts', title: '字体检测', desc: '通过 DOM 文本宽度差异检测字体是否可用。' },
   { id: 'audio', title: '音频与语音', desc: 'AudioContext 参数、离线渲染与语音合成 voices。' },
-  { id: 'media', title: '媒体与编解码', desc: '设备枚举、支持约束与当前浏览器支持的编解码。' },
+  { id: 'media', title: '媒体与编解码', desc: '设备枚举、支持约束与 canPlayType 声明的编解码支持程度。' },
   { id: 'network', title: '网络', desc: '公网 IPv4 / IPv6、内网地址、在线状态与出口归属。' },
   { id: 'storage', title: '存储与 Cookie', desc: '本地存储、Cookie、IndexedDB 实测与配额。' },
   { id: 'permissions', title: '权限状态', desc: '浏览器记录的权限状态；未提供该 API 时不显示。' },
@@ -457,7 +457,12 @@ const HINTS = [
   [/^应用内浏览器 \/ 容器$/, '应用内浏览器'],
   [/^User-Agent Client Hints$/, '浏览器版本提示'],
   [/^UA-CH platformVersion$/, '系统版本号'],
-  [/^UA-CH/, '浏览器精确版本'],
+  [/^UA-CH mobile$/, '设备移动标识'],
+  [/^UA-CH platform$/, 'UA-CH 平台'],
+  [/^UA-CH brands$/, '品牌列表'],
+  [/^UA-CH fullVersionList$/, '完整版本列表'],
+  [/^UA-CH uaFullVersion$/, '完整版本号'],
+  [/^UA-CH/, '浏览器版本提示'],
   [/^pdfViewerEnabled$/, '内置 PDF 支持'],
   [/^webdriver$/, '自动化标识'],
 
@@ -466,7 +471,7 @@ const HINTS = [
   [/^UA-CH platformVersion$/, '系统版本号'],
   [/^CPU 架构$/, 'CPU 架构'],
   [/^CPU 位数$/, 'CPU 位数'],
-  [/^WOW64$/, '32 位兼容'],
+  [/^WOW64$/, 'WOW64 标识'],
   [/^设备型号 model$/, '设备型号'],
   [/^设备形态 formFactors$/, '设备形态'],
   [/^navigator\.maxTouchPoints$/, '触控点数'],
@@ -477,8 +482,8 @@ const HINTS = [
   [/^屏幕 CSS 尺寸/, 'CSS 像素'],
   [/^屏幕物理像素/, '物理像素'],
   [/^可用屏幕区/, '可用屏幕区'],
-  [/^screen\.colorDepth$/, '颜色位深'],
-  [/^screen\.pixelDepth$/, '像素位深'],
+  [/^screen\.colorDepth/, '颜色位深'],
+  [/^screen\.pixelDepth/, '像素位深'],
   [/^屏幕方向$/, '横竖屏状态'],
   [/^screen\.isExtended$/, '扩展屏状态'],
   [/^devicePixelRatio$/, '像素密度比'],
@@ -540,20 +545,20 @@ const HINTS = [
   [/^WebGPU/, '现代图形接口'],
 
   [/^Canvas 2D 哈希|^Canvas 像素哈希/, 'Canvas 指纹'],
-  [/^Canvas dataURL 长度$/, 'Canvas 数据量'],
-  [/^Canvas 尺寸$/, 'Canvas 尺寸'],
+  [/^Canvas dataURL 长度/, 'Canvas 数据量'],
+  [/^Canvas 尺寸/, 'Canvas 尺寸'],
   [/^布局几何哈希/, '布局指纹'],
-  [/^布局几何原始值$/, '布局度量'],
+  [/^布局几何原始值/, '布局度量'],
   [/^字体列表哈希/, '字体指纹'],
   [/^音频指纹哈希/, '音频指纹'],
   [/^音频指纹求和值$/, '音频特征值'],
-  [/^稳定设备指纹/, '设备级比对'],
+  [/^设备指纹（不含 UA/, '设备级比对'],
   [/^综合指纹/, '综合比对'],
 
-  [/^检测到字体$/, '已装字体'],
+  [/^检测到可用字体/, '可用字体'],
   [/^基线宽度/, '字体度量基线'],
 
-  [/^AudioContext\.sampleRate$/, '输出采样率'],
+  [/^AudioContext\.sampleRate/, '采样率'],
   [/^AudioContext\.state$/, '音频状态'],
   [/^baseLatency|^outputLatency/, '输出延迟'],
   [/^destination\.maxChannelCount$/, '声道数'],
@@ -563,8 +568,8 @@ const HINTS = [
   [/^支持的约束$/, '媒体约束'],
   [/^设备数量$/, '设备数量'],
   [/^设备列表$/, '设备清单'],
-  [/^视频编解码$/, '视频格式'],
-  [/^音频编解码$/, '音频格式'],
+  [/^视频编解码/, '视频格式'],
+  [/^音频编解码/, '音频格式'],
   [/^MediaRecorder/, '媒体录制'],
   [/^MediaSource/, '流媒体播放'],
 
@@ -573,17 +578,17 @@ const HINTS = [
   [/^rtt/, '网络延迟'],
   [/^downlink/, '下行带宽'],
   [/^saveData$/, '省流模式'],
-  [/^navigator\.onLine$/, '在线状态'],
+  [/^navigator\.onLine$/, '浏览器在线状态'],
   [/^公网 IPv4$/, '出口地址'],
   [/^公网 IPv6/, '出口地址'],
-  [/^本机网络 IP$|^内网地址$/, '局域网地址'],
+  [/^本机内网 IP$|^内网地址$/, '局域网地址'],
   [/^出口归属地/, 'IP 归属'],
 
   [/^localStorage/, '本地存储'],
   [/^sessionStorage/, '会话存储'],
   [/^Cookie 可写$/, 'Cookie 可用'],
   [/^IndexedDB/, '结构化存储'],
-  [/^存储配额/, '可用容量'],
+  [/^存储配额/, '配额上限'],
   [/^已使用 usage$/, '已用容量'],
   [/^usageDetails$/, '占用明细'],
   [/^存储已持久化$/, '持久化状态'],
@@ -996,7 +1001,7 @@ function renderHero() {
     ['内核', SUMMARY.engine],
     ['系统', SUMMARY.os],
     ['设备', SUMMARY.device],
-    ['屏幕', SUMMARY.screen],
+    ['屏幕', `${screen.width}×${screen.height} CSS · DPR ${window.devicePixelRatio}`],
     ['GPU', SUMMARY.gpu],
     ['语言', SUMMARY.lang],
     ['网络IP', ipMain]
@@ -1092,7 +1097,7 @@ function renderHero() {
         ${ipDetail}
       </div>
       <div class="fingerprint-card">
-        ${hashBlock('稳定设备指纹 · SHA-256', h.stable, true)}
+        ${hashBlock('设备指纹 · SHA-256（不含 UA）', h.stable, true)}
         ${hashBlock('综合指纹（含 UA 版本）', h.composite, false)}
       </div>
     </div>
@@ -1482,7 +1487,7 @@ function parseBrowserTokens(ua) {
   if ((m = ua.match(/\b(?:Firefox|FxiOS)\/([\d.]+)/))) push('Firefox', m[1]);
   if ((m = ua.match(/\b(?:Chrome|CriOS|CrMo)\/([\d.]+)/))) push('Chrome', m[1]);
   else if ((m = ua.match(/\bChromium\/([\d.]+)/))) push('Chromium', m[1]);
-  const safariGuard = !/Chrome|Chromium|CriOS|Edg\/|OPR\/|OPiOS|UCBrowser|Quark|SamsungBrowser|MiuiBrowser|HuaweiBrowser|MicroMessenger|QQBrowser|baidubrowser|baiduboxapp/i.test(ua);
+  const safariGuard = !/Chrome|Chromium|CriOS|Edg(?:A|iOS)?\/|OPR\/|OPiOS|UCBrowser|Quark|SamsungBrowser|MiuiBrowser|HuaweiBrowser|MicroMessenger|QQBrowser|baidubrowser|baiduboxapp/i.test(ua);
   if (safariGuard && (m = ua.match(/\bVersion\/([\d.]+).*Safari\//))) push('Safari', m[1]);
   return list;
 }
@@ -1570,7 +1575,8 @@ function parseOS(ua, maxTouch) {
   }
   if ((m = ua.match(/(?:iPhone|iPad|iPod).*?OS (\d+)[._](\d+)(?:[._](\d+))?/))) {
     const v = [m[1], m[2], m[3]].filter(Boolean).join('.');
-    return { display: `iOS / iPadOS ${v}`, short: `iOS ${v}`, basis: '解析 · UA 含 iPhone/iPad OS 版本' };
+    const ipad = /iPad/.test(m[0]);
+    return { display: `${ipad ? 'iPadOS' : 'iOS'} ${v}`, short: `${ipad ? 'iPadOS' : 'iOS'} ${v}`, basis: '解析 · UA 含 iPhone/iPad OS 版本' };
   }
   if (/Macintosh/.test(ua) && touch > 1) {
     return { display: 'iPadOS（桌面站点模式 UA 伪装为 Macintosh，依据触点数推断）', short: 'iPadOS', basis: '推断 · Macintosh UA + maxTouchPoints > 1' };
@@ -1652,14 +1658,15 @@ async function collectBrowser() {
   }
   if (apps.length) add('browser', '应用内浏览器 / 容器', apps, '解析 · UA 标记匹配');
 
-  SUMMARY.browser = pickBrowser(tokens, uaHigh);
-  SUMMARY.engine = engine.short;
+  const pickedBrowser = pickBrowser(tokens, uaHigh);
+  SUMMARY.browser = pickedBrowser === '未识别' ? null : pickedBrowser;
+  SUMMARY.engine = engine.name === '未知' ? null : engine.short;
 }
 
 function collectHardware() {
   const os = parseOS(navigator.userAgent, navigator.maxTouchPoints);
   add('hardware', '操作系统', os.display, os.basis);
-  SUMMARY.os = os.short;
+  SUMMARY.os = os.short === '未知' ? null : os.short;
 
   add('hardware', 'navigator.platform', navigator.platform, 'navigator.platform');
   liveRow('hardware', 'hw-ipv4', '公网 IPv4', 'ipwho.is / api.ipify.org / api64.ipify.org', () => IPSTATE.v4 || '查询中');
@@ -1752,8 +1759,8 @@ function collectScreen() {
     if (typeof screen.availTop === 'number') a.top = screen.availTop;
     return a;
   });
-  add('screen', 'screen.colorDepth', s.colorDepth, 'screen.colorDepth');
-  add('screen', 'screen.pixelDepth', s.pixelDepth, 'screen.pixelDepth');
+  add('screen', 'screen.colorDepth（bit）', s.colorDepth, 'screen.colorDepth');
+  add('screen', 'screen.pixelDepth（bit）', s.pixelDepth, 'screen.pixelDepth');
   liveRow('screen', 'scr-orient', '屏幕方向', 'screen.orientation（回退 window.orientation）', () => {
     const so = screen.orientation;
     if (so) return `${so.type} · ${so.angle}°`;
@@ -1763,27 +1770,27 @@ function collectScreen() {
   });
   add('screen', 'screen.isExtended', typeof s.isExtended === 'boolean' ? s.isExtended : '不可用', 'screen.isExtended');
   liveRow('screen', 'scr-dpr', 'devicePixelRatio', 'window.devicePixelRatio', dprNow);
-  liveRow('screen', 'scr-inner', '视口尺寸（含滚动条）', 'window.innerWidth / innerHeight', () => `${window.innerWidth} × ${window.innerHeight}`);
-  liveRow('screen', 'scr-client', '布局视口（不含滚动条）', 'documentElement.clientWidth / clientHeight', () => {
+  liveRow('screen', 'scr-inner', '视口尺寸（含滚动条，CSS px）', 'window.innerWidth / innerHeight', () => `${window.innerWidth} × ${window.innerHeight}`);
+  liveRow('screen', 'scr-client', '布局视口（不含滚动条，CSS px）', 'documentElement.clientWidth / clientHeight', () => {
     const de = document.documentElement;
     return `${de.clientWidth} × ${de.clientHeight}`;
   });
-  liveRow('screen', 'scr-outer', '浏览器窗口外框', 'window.outerWidth / outerHeight', () => {
+  liveRow('screen', 'scr-outer', '浏览器窗口外框（CSS px）', 'window.outerWidth / outerHeight', () => {
     const w = Number(window.outerWidth);
     const h = Number(window.outerHeight);
     return (w > 0 && h > 0) ? `${w} × ${h}` : null;
   });
-  liveRow('screen', 'scr-pos', '窗口位置（screenX / screenY）', 'window.screenX / screenY（回退 screenLeft / screenTop）', () => {
+  liveRow('screen', 'scr-pos', '窗口位置（screenX / screenY，CSS px）', 'window.screenX / screenY（回退 screenLeft / screenTop）', () => {
     const x = typeof window.screenX === 'number' ? window.screenX : window.screenLeft;
     const y = typeof window.screenY === 'number' ? window.screenY : window.screenTop;
     return (Number.isFinite(x) && Number.isFinite(y)) ? `${x} / ${y}` : null;
   });
-  liveRow('screen', 'scr-scroll', '滚动位置（scrollX / scrollY）', 'window.scrollX / scrollY（回退 pageXOffset / pageYOffset）', () => {
+  liveRow('screen', 'scr-scroll', '滚动位置（scrollX / scrollY，CSS px）', 'window.scrollX / scrollY（回退 pageXOffset / pageYOffset）', () => {
     const x = Number.isFinite(window.scrollX) ? window.scrollX : window.pageXOffset;
     const y = Number.isFinite(window.scrollY) ? window.scrollY : window.pageYOffset;
     return `${Math.round(x)} / ${Math.round(y)}`;
   });
-  liveRow('screen', 'scr-doc', '页面滚动尺寸', 'documentElement / body 的 scrollWidth、scrollHeight 取大值', () => {
+  liveRow('screen', 'scr-doc', '页面滚动尺寸（CSS px）', 'documentElement / body 的 scrollWidth、scrollHeight 取大值', () => {
     const de = document.documentElement;
     const b = document.body;
     const w = Math.max(de.scrollWidth, b ? b.scrollWidth : 0);
@@ -1848,7 +1855,6 @@ function collectScreen() {
     ['resolution: 1.5dppx', '(resolution: 1.5dppx)'],
     ['resolution: 2dppx', '(resolution: 2dppx)'],
     ['resolution: 3dppx', '(resolution: 3dppx)'],
-    ['prefers-color-scheme: no-preference', '(prefers-color-scheme: no-preference)']
   ];
   liveRow('screen', 'scr-mq', '媒体查询匹配结果（✓=当前匹配）', 'window.matchMedia', () => mqs.map(([name, q]) => ({ name, ok: matchMedia(q).matches, expr: q })), { type: 'features' });
 
@@ -1869,10 +1875,16 @@ function collectLocale() {
   const jan = new Date(2024, 0, 15, 12, 0, 0);
   const jul = new Date(2024, 6, 15, 12, 0, 0);
   const off = (d) => -d.getTimezoneOffset();
-  add('locale', '时区偏移（当前）', `${off(now)} 分钟`, 'Date.getTimezoneOffset()');
-  add('locale', '时区偏移（2024-01）', `${off(jan)} 分钟`, 'Date.getTimezoneOffset()');
-  add('locale', '时区偏移（2024-07）', `${off(jul)} 分钟`, 'Date.getTimezoneOffset()');
-  add('locale', '夏令时差异', off(jan) === off(jul) ? '无差异（可能不实行夏令时）' : `${Math.abs(off(jan) - off(jul))} 分钟`, '两次真实日期的偏移比较');
+  const offsetText = (d) => {
+    const m = off(d);
+    const sign = m >= 0 ? '+' : '-';
+    const abs = Math.abs(m);
+    return `UTC${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}（${m} 分钟）`;
+  };
+  add('locale', '时区偏移（当前）', offsetText(now), 'Date.getTimezoneOffset()');
+  add('locale', '时区偏移（2024-01）', offsetText(jan), 'Date.getTimezoneOffset()');
+  add('locale', '时区偏移（2024-07）', offsetText(jul), 'Date.getTimezoneOffset()');
+  add('locale', '夏令时差异', off(jan) === off(jul) ? '两次日期偏移相同' : `${Math.abs(off(jan) - off(jul))} 分钟（1 月与 7 月）`, '两次真实日期的偏移比较');
 
   try {
     const parts = new Intl.DateTimeFormat(undefined, { timeZoneName: 'long' }).formatToParts(now);
@@ -1949,11 +1961,11 @@ async function collectGraphics() {
   const dbg = gl.getExtension('WEBGL_debug_renderer_info');
   let unmaskedVendor = null;
   let unmaskedRenderer = null;
-  SUMMARY.gpu = maskedRenderer || '—';
+  SUMMARY.gpu = maskedRenderer || null;
   if (dbg) {
     unmaskedVendor = gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL);
     unmaskedRenderer = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
-    SUMMARY.gpu = unmaskedRenderer || maskedRenderer || '—';
+    SUMMARY.gpu = unmaskedRenderer || maskedRenderer || null;
     add('graphics', 'UNMASKED_VENDOR_WEBGL', unmaskedVendor, 'WEBGL_debug_renderer_info');
     add('graphics', 'UNMASKED_RENDERER_WEBGL', unmaskedRenderer, 'WEBGL_debug_renderer_info');
   } else {
@@ -2184,8 +2196,8 @@ async function collectHashes() {
     SUMMARY.hashes.canvas = cf.hash;
     add('hashes', 'Canvas 2D 哈希（PNG dataURL）', cf.hash, '实测 · CanvasRenderingContext2D + SHA-256', { copy: true });
     add('hashes', 'Canvas 像素哈希（RGBA）', cf.pixelHash, '实测 · getImageData + SHA-256', { copy: true });
-    add('hashes', 'Canvas dataURL 长度', cf.dataUrlLength, '实测 · toDataURL("image/png").length');
-    add('hashes', 'Canvas 尺寸', cf.size, '实测');
+    add('hashes', 'Canvas dataURL 长度（字符）', cf.dataUrlLength, '实测 · toDataURL("image/png").length');
+    add('hashes', 'Canvas 尺寸（px）', cf.size, '实测');
   } else {
     add('hashes', 'Canvas 2D', '不可用（未获得 2D 上下文）', "canvas.getContext('2d')");
   }
@@ -2195,19 +2207,19 @@ async function collectHashes() {
   FP.layout = FP.layoutHash;
   SUMMARY.hashes.layout = FP.layoutHash;
   add('hashes', '布局几何哈希（SHA-256）', FP.layoutHash, '实测 · getBoundingClientRect + getClientRects', { copy: true });
-  add('hashes', '布局几何原始值', layout, '实测 · DOM 布局');
+  add('hashes', '布局几何原始值（CSS px）', layout, '实测 · DOM 布局');
 
   const fonts = detectFonts();
   FP.fontsHash = await sha256(fonts.detected.slice().sort().join('\n'));
   FP.fonts = FP.fontsHash;
   FP.fontsCount = fonts.detected.length;
   SUMMARY.hashes.fonts = FP.fontsHash;
-  add('hashes', '字体列表哈希（SHA-256）', FP.fontsHash, '实测 · Canvas 宽度差异检测 + SHA-256', { copy: true });
+  add('hashes', '字体列表哈希（SHA-256）', FP.fontsHash, '实测 · DOM 文本宽度差异检测 + SHA-256', { copy: true });
 
   if (fonts.detected.length) {
-    add('fonts', '检测到字体', fonts.detected, '实测 · Canvas 文本宽度差异');
+    add('fonts', '检测到可用字体（宽度差异）', fonts.detected, '实测 · DOM 文本宽度差异（getBoundingClientRect）');
   }
-  add('fonts', '基线宽度（72px "mmmmmmmmmmlli"）', fonts.base, '实测 · Canvas measureText 等效宽度');
+  add('fonts', '基线宽度（72px "mmmmmmmmmmlli"，CSS px）', fonts.base, '实测 · DOM getBoundingClientRect 宽度');
 
   const audio = await audioFingerprint();
   if (audio) {
@@ -2216,8 +2228,8 @@ async function collectHashes() {
     SUMMARY.hashes.audio = audio.hash;
     add('hashes', '音频指纹哈希（SHA-256）', audio.hash, '实测 · OfflineAudioContext 渲染 + SHA-256', { copy: true });
     add('hashes', '音频指纹求和值', audio.sum, '实测 · 4500–5000 采样绝对值之和');
-    add('audio', 'OfflineAudioContext 渲染采样率', audio.sampleRate, 'OfflineAudioContext.sampleRate');
-    add('audio', 'OfflineAudioContext 渲染长度', audio.length, 'AudioBuffer.length');
+    add('audio', 'OfflineAudioContext 渲染采样率 (Hz)', audio.sampleRate, 'OfflineAudioContext.sampleRate');
+    add('audio', 'OfflineAudioContext 渲染长度（采样点）', audio.length, 'AudioBuffer.length');
   } else {
     add('hashes', '音频指纹', '不可用（OfflineAudioContext 不存在）', 'window.OfflineAudioContext');
     add('audio', 'OfflineAudioContext', '不可用', 'window.OfflineAudioContext 不存在');
@@ -2233,7 +2245,7 @@ async function collectAudio() {
   let ac = null;
   try {
     ac = new AC();
-    add('audio', 'AudioContext.sampleRate', ac.sampleRate, 'AudioContext.sampleRate');
+    add('audio', 'AudioContext.sampleRate (Hz)', ac.sampleRate, 'AudioContext.sampleRate');
     add('audio', 'AudioContext.state', ac.state, 'AudioContext.state');
     if ('baseLatency' in ac) add('audio', 'baseLatency (秒)', ac.baseLatency, 'AudioContext.baseLatency');
     if ('outputLatency' in ac) add('audio', 'outputLatency (秒)', ac.outputLatency, 'AudioContext.outputLatency');
@@ -2290,8 +2302,8 @@ async function collectMedia() {
     const r = videoEl.canPlayType(type);
     return r ? `${name}: ${r}` : null;
   }).filter(Boolean);
-  if (videoOk.length) add('media', '视频编解码', videoOk, 'HTMLVideoElement.canPlayType');
-  else add('media', '视频编解码', '不支持（canPlayType 无可用格式）', 'HTMLVideoElement.canPlayType');
+  if (videoOk.length) add('media', '视频编解码（canPlayType）', videoOk, 'HTMLVideoElement.canPlayType');
+  else add('media', '视频编解码（canPlayType）', '不支持（canPlayType 无可用格式）', 'HTMLVideoElement.canPlayType');
 
   const audioEl = document.createElement('audio');
   const audioCodecs = [
@@ -2308,8 +2320,8 @@ async function collectMedia() {
     const r = audioEl.canPlayType(type);
     return r ? `${name}: ${r}` : null;
   }).filter(Boolean);
-  if (audioOk.length) add('media', '音频编解码', audioOk, 'HTMLAudioElement.canPlayType');
-  else add('media', '音频编解码', '不支持（canPlayType 无可用格式）', 'HTMLAudioElement.canPlayType');
+  if (audioOk.length) add('media', '音频编解码（canPlayType）', audioOk, 'HTMLAudioElement.canPlayType');
+  else add('media', '音频编解码（canPlayType）', '不支持（canPlayType 无可用格式）', 'HTMLAudioElement.canPlayType');
 
   if (typeof MediaRecorder === 'function') {
     const types = ['video/webm', 'video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm;codecs=h264', 'video/mp4', 'video/mp4;codecs=avc1.42E01E', 'audio/webm', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/mp4;codecs=mp4a.40.2'];
@@ -2380,7 +2392,7 @@ function testIndexedDB() {
 
 function formatBytes(n) {
   if (!Number.isFinite(n)) return String(n);
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
   let i = 0;
   let v = n;
   while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
@@ -2396,9 +2408,16 @@ async function collectStorage() {
   if (navigator.storage && navigator.storage.estimate) {
     try {
       const est = await navigator.storage.estimate();
-      add('storage', '存储配额 quota', `${formatBytes(est.quota)}（${est.quota} 字节）`, 'navigator.storage.estimate().quota');
-      add('storage', '已使用 usage', `${formatBytes(est.usage)}（${est.usage} 字节）`, 'navigator.storage.estimate().usage');
-      if (est.usageDetails) add('storage', 'usageDetails', est.usageDetails, 'navigator.storage.estimate().usageDetails');
+      if (Number.isFinite(est.quota)) add('storage', '存储配额 quota', `${formatBytes(est.quota)}（${est.quota} 字节）`, 'navigator.storage.estimate().quota');
+      if (Number.isFinite(est.usage)) add('storage', '已使用 usage', `${formatBytes(est.usage)}（${est.usage} 字节）`, 'navigator.storage.estimate().usage');
+      if (est.usageDetails) {
+        const detail = {};
+        Object.keys(est.usageDetails).forEach((k) => {
+          const v = est.usageDetails[k];
+          if (Number.isFinite(v)) detail[k] = `${formatBytes(v)}（${v} 字节）`;
+        });
+        if (Object.keys(detail).length) add('storage', 'usageDetails', detail, 'navigator.storage.estimate().usageDetails');
+      }
     } catch (e) { /* 不可用时不展示 */ }
   } else {
     add('storage', '存储配额 quota', '不支持（storage.estimate 不存在）', 'navigator.storage.estimate');
@@ -3648,7 +3667,15 @@ function ipMapHtml(geo) {
 
 function parseCandidate(c) {
   const p = String(c).split(/\s+/);
-  return { raw: c, protocol: p[2] || '', address: p[4] || '', port: p[5] || '', type: p[7] || '' };
+  const address = p[4] || '';
+  return {
+    raw: c,
+    protocol: p[2] || '',
+    address,
+    addressType: /\.local$/i.test(address) ? 'mDNS 主机名（非 IP）' : (address.includes(':') ? 'IPv6' : 'IPv4'),
+    port: p[5] || '',
+    type: p[7] || ''
+  };
 }
 
 async function collectWebRTC() {
@@ -3676,7 +3703,7 @@ async function collectWebRTC() {
   const raw = Array.from(candidates);
   try { pc.close(); } catch (e) { /* 已关闭 */ }
   if (!raw.length) {
-    add('webrtc', 'ICE 候选地址', '未能收集到候选（1.8 秒窗口内无地址返回）', 'RTCPeerConnection');
+    add('webrtc', 'ICE 候选地址', '未能收集到候选（1 秒窗口内无地址返回）', 'RTCPeerConnection');
     return;
   }
   add('webrtc', 'ICE 候选地址', raw.map(parseCandidate), 'RTCPeerConnection（未配置 STUN/TURN，1 秒窗口）');
@@ -3752,15 +3779,16 @@ function collectPage() {
     add('page', '导航时序', '不可用（PerformanceNavigationTiming 未返回）', 'performance.getEntriesByType("navigation")');
   }
 
-  add('page', 'performance.timeOrigin', performance.timeOrigin, 'performance.timeOrigin');
+  add('page', 'performance.timeOrigin (ms)', performance.timeOrigin, 'performance.timeOrigin');
   liveRow('page', 'pg-res', '资源请求条目数', 'performance.getEntriesByType("resource")', () => performance.getEntriesByType('resource').length);
 
   liveRow('page', 'pg-heap', '页面 JS 堆用量', 'performance.memory（非标准，Chromium 提供）', () => {
     if (!performance.memory) return null;
+    const bytes = (v) => Number.isFinite(v) ? `${formatBytes(v)}（${v} 字节）` : v;
     return {
-      jsHeapSizeLimit: performance.memory.jsHeapSizeLimit,
-      totalJSHeapSize: performance.memory.totalJSHeapSize,
-      usedJSHeapSize: performance.memory.usedJSHeapSize
+      jsHeapSizeLimit: bytes(performance.memory.jsHeapSizeLimit),
+      totalJSHeapSize: bytes(performance.memory.totalJSHeapSize),
+      usedJSHeapSize: bytes(performance.memory.usedJSHeapSize)
     };
   });
 }
@@ -3990,7 +4018,7 @@ async function computeSummaries() {
   const compositeHash = await sha256(JSON.stringify(composite));
   if (stableHash) SUMMARY.hashes.stable = stableHash;
   if (compositeHash) SUMMARY.hashes.composite = compositeHash;
-  if (stableHash) add('hashes', '稳定设备指纹（SHA-256）', stableHash, 'SHA-256（稳定字段）', { copy: true });
+  if (stableHash) add('hashes', '设备指纹（不含 UA，SHA-256）', stableHash, 'SHA-256（不含 UA 的字段）', { copy: true });
   if (compositeHash) add('hashes', '综合指纹（含 UA 版本，SHA-256）', compositeHash, 'SHA-256（稳定字段 + UA / 引擎版本）', { copy: true });
 }
 
@@ -4098,7 +4126,7 @@ async function boot() {
   META.userAgent = navigator.userAgent;
   SUMMARY.tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   SUMMARY.lang = (navigator.languages || [navigator.language]).join(', ');
-  SUMMARY.screen = `${screen.width}×${screen.height} · DPR ${devicePixelRatio}`;
+  SUMMARY.screen = `${screen.width}×${screen.height} CSS · DPR ${devicePixelRatio}`;
 
   try {
     Object.keys(localStorage).filter((k) => k.indexOf('bfp:report:') === 0).forEach((k) => localStorage.removeItem(k));
