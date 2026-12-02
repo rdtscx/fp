@@ -204,8 +204,11 @@ pre.json{margin:0;padding:10px 12px;background:var(--panel2);border:1px solid va
 #filter-empty{margin:14px 0}
 footer{color:var(--dim);font-size:10.5px;margin-top:28px;line-height:1.7;border-top:1px solid var(--line);padding-top:14px}
 footer p{margin:3px 0}
-.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(14px);background:#fff;border:1px solid #cfdcef;color:#2c3a4c;padding:8px 16px;border-radius:999px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:99;box-shadow:0 8px 24px rgba(31,45,66,.12)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(14px);background:#fff;border:1px solid #cfdcef;color:#2c3a4c;padding:8px 16px;border-radius:999px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:99;box-shadow:0 8px 24px rgba(31,45,66,.12);max-width:calc(100vw - 32px);box-sizing:border-box}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.long{width:max-content;max-width:min(560px,calc(100vw - 32px));border-radius:12px;padding:11px 15px;font-size:12px;line-height:1.65;text-align:left;white-space:pre-line}
+.vcell{cursor:pointer}
+.vcell:focus-visible{outline:2px solid #b9cdf0;outline-offset:2px;border-radius:6px}
 
 @keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(430%)}}
 @keyframes pulse{50%{opacity:.4}}
@@ -297,7 +300,7 @@ footer p{margin:3px 0}
   <div id="filter-empty" class="empty" hidden>没有匹配的参数</div>
 </main>
 
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <noscript><p style="color:#f87171;padding:20px">本页需要启用 JavaScript 才能采集参数。</p></noscript>
 
 <script>
@@ -820,10 +823,10 @@ function renderRow(r) {
   const naCls = r.na ? ' na' : '';
   if (r.type === 'features') {
     const ratio = r.supported ? `<span class="ratio">${r.supported} 项${r.label.includes('媒体查询') ? '匹配' : '支持'}</span>` : '';
-    return `<div class="row${naCls}"${live}><div class="k"><span class="label">${esc(r.label)}</span>${ratio}<span class="src">${esc(r.source)}</span></div><div class="vcell">${fmtValue(r.value, r)}</div></div>`;
+    return `<div class="row${naCls}"${live}><div class="k"><span class="label">${esc(r.label)}</span>${ratio}<span class="src">${esc(r.source)}</span></div><div class="vcell" tabindex="0" title="点击查看此项用途">${fmtValue(r.value, r)}</div></div>`;
   }
   const hint = r.hint ? `<div class="hint">${esc(r.hint)}</div>` : '';
-  return `<div class="row${naCls}"${live}><div class="k"><span class="label">${esc(r.label)}</span><span class="src">${esc(r.source)}</span></div><div class="vcell">${fmtValue(r.value, r)}${hint}</div></div>`;
+  return `<div class="row${naCls}"${live}><div class="k"><span class="label">${esc(r.label)}</span><span class="src">${esc(r.source)}</span></div><div class="vcell" tabindex="0" title="点击查看此项用途">${fmtValue(r.value, r)}${hint}</div></div>`;
 }
 
 function totalRows() {
@@ -1337,13 +1340,84 @@ function buildReport() {
   };
 }
 
-function showToast(msg) {
+function showToast(msg, ms, long) {
   const t = $('#toast');
   if (!t) return;
   t.textContent = msg;
+  t.classList.toggle('long', !!long);
   t.classList.add('show');
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => t.classList.remove('show'), 1800);
+  showToast._t = setTimeout(() => t.classList.remove('show', 'long'), ms || 1800);
+}
+
+const SECTION_PURPOSE = {
+  '浏览器与内核': '用于识别当前浏览器的身份、渲染内核和版本，判断网页兼容性与 UA 特征。',
+  '系统与硬件': '用于判断操作系统、CPU、设备形态和输入能力，评估当前运行环境。',
+  '屏幕与视口': '用于判断屏幕尺寸、缩放、视口和媒体查询状态，指导页面布局。',
+  '语言与时区': '用于判断区域格式、时区和日期/数字显示方式。',
+  '图形能力': '用于读取 GPU 与 WebGL 能力上限，判断图形性能和兼容性。',
+  '指纹哈希': '用于比较浏览器环境差异；哈希不可逆，不包含原始隐私数据。',
+  '字体检测': '用于判断页面可用的字体和字体渲染差异。',
+  '音频与语音': '用于判断音频采样率、延迟和离线渲染能力。',
+  '媒体与编解码': '用于判断音视频格式、播放、录制和设备支持情况。',
+  '网络': '用于判断公网/内网地址、网络质量和出口归属。',
+  '存储与 Cookie': '用于判断本地存储、Cookie 和缓存空间是否可用。',
+  '权限状态': '用于判断浏览器权限状态，以及相关功能是否需要授权。',
+  'API 特性': '用于判断当前浏览器支持哪些 API；页面只显示支持项。',
+  'CSS 能力': '用于判断当前浏览器支持哪些 CSS 特性；页面只显示支持项。',
+  '插件与 MIME': '用于查看浏览器实际暴露的插件和 MIME 类型。',
+  'WebRTC 候选': '用于查看 WebRTC 本地候选和网络路径；未配置 STUN/TURN 时不暴露公网地址。',
+  '页面与性能': '用于查看文档信息、安全上下文和页面加载时序。',
+  '隐私信号': '用于查看 DNT、WebDriver、浏览器对象等隐私与自动化信号。'
+};
+
+const LABEL_PURPOSE = [
+  [/^User-Agent$/, '服务器和脚本常用它识别浏览器与系统；可用于兼容性判断，但可能被 UA 伪装。'],
+  [/^UA 字符串长度$/, '用于观察 UA 信息量；长度本身不代表浏览器版本或设备性能。'],
+  [/^UA-CH/, '用于读取浏览器提供的 Client Hints，判断真实浏览器版本、平台和设备形态。'],
+  [/^渲染引擎$|^内核版本$/, '用于判断页面由哪种内核渲染，定位兼容性和渲染差异。'],
+  [/^浏览器品牌\/版本$/, '用于确认当前浏览器产品与版本。'],
+  [/^操作系统$|^navigator\.platform$/, '用于识别操作系统和平台标识，判断系统适配方式。'],
+  [/^CPU |^WOW64$/, '用于判断 CPU 架构、位数和兼容模式，评估性能与软件兼容性。'],
+  [/^设备形态|^navigator\.maxTouchPoints|^指针与悬停/, '用于判断桌面/移动/触控设备以及指针、悬停输入方式。'],
+  [/^电池|^充满所需时间/, '用于读取电池充电状态、电量和预计充满时间；浏览器可能隐藏该能力。'],
+  [/^屏幕 CSS 尺寸|^屏幕物理像素|^可用屏幕区|^屏幕方向|^devicePixelRatio$/, '用于判断屏幕的 CSS 尺寸、物理像素、方向和像素比，指导布局与图片清晰度。'],
+  [/^视口尺寸|^布局视口|^浏览器窗口外框|^窗口位置|^滚动位置|^页面滚动尺寸|^visualViewport$/, '用于判断可视区域、窗口位置、滚动状态和页面缩放。'],
+  [/^CSS 单位/, '用于实测当前浏览器 CSS 单位的像素换算，验证布局计算。'],
+  [/^媒体查询匹配结果/, '用于显示当前匹配的屏幕、输入、色彩和显示偏好条件。'],
+  [/^navigator\.language|^navigator\.languages|^Intl |^日历|^数字系统|^时区|^夏令时|^日期|^时间|^Date\.|^数字格式|^0\.1|^货币|^百分比|^Collator|^排序示例|^周信息|^文档文字方向/, '用于判断本地化格式、时区偏移、日期/数字/货币显示和排序规则。'],
+  [/^WebGL|^GPU|^VENDOR|^RENDERER|^VERSION|^SHADING|^MAX_|^RED_|^GREEN_|^BLUE_|^ALPHA_|^DEPTH_|^STENCIL_|^SUBPIXEL|^SAMPLE|^上下文|^着色器|^UNMASKED/, '用于读取 GPU 和 WebGL 参数、扩展与着色器精度，判断图形性能上限。'],
+  [/^Canvas|^布局几何|^字体列表|^音频指纹|^设备指纹|^综合指纹/, '用于生成浏览器指纹并比较环境差异；哈希不可逆，不能还原原始数据。'],
+  [/^检测到可用字体|^基线宽度/, '用于检测当前页面实际可用的字体，以及字体测量基线。'],
+  [/^AudioContext|^OfflineAudioContext|^baseLatency|^outputLatency|^destination/, '用于判断音频采样率、状态、输出延迟和声道能力。'],
+  [/^视频编解码|^音频编解码|^MediaRecorder|^MediaSource|^支持的约束|^设备数量|^设备列表/, '用于判断音视频格式、播放、录制、媒体设备和约束支持情况。'],
+  [/^公网 IP|^出口归属地|^effectiveType|^rtt|^downlink|^saveData|^navigator\.onLine|^HTTP/, '用于判断网络出口、连接质量、省流状态和 HTTP 协议；公网 IP 与归属地同源。'],
+  [/^localStorage|^sessionStorage|^Cookie|^IndexedDB|^存储配额|^已使用|^usageDetails|^存储已持久化/, '用于判断本地存储、Cookie、IndexedDB 和缓存配额是否可用。'],
+  [/^geolocation|^notifications|^camera|^microphone|^clipboard|^midi|^background|^persistent|^accelerometer|^gyroscope|^magnetometer|^payment|^screen-wake|^idle|^storage-access|^window-management|^local-fonts|^display-capture/, '用于查看浏览器记录的权限状态，判断定位、摄像头、麦克风等功能是否需要授权。'],
+  [/^ICE|^页面|^导航|^重定向|^transfer|^encoded|^decoded|^DOMContent|^loadEvent|^导航总|^performance|^资源请求|^页面 JS/, '用于查看 WebRTC 候选、文档信息、安全上下文和页面加载/资源耗时。'],
+  [/^navigator\.doNotTrack|^webdriver|^浏览器专属/, '用于查看禁止追踪、自动化标识和浏览器专属对象等隐私信号。']
+];
+
+function valuePurpose(cell, target) {
+  const row = cell.closest('.row');
+  if (!row) return '';
+  const label = row.querySelector('.label') ? row.querySelector('.label').innerText.trim() : '';
+  const card = cell.closest('.card');
+  const section = card && card.querySelector('.title') ? card.querySelector('.title').innerText.trim() : '';
+  const desc = card && card.querySelector('.desc') ? card.querySelector('.desc').innerText.trim() : '';
+  const hintWrap = row.querySelector('.hint');
+  const hint = hintWrap ? hintWrap.innerText.replace(/^用途\s*·\s*/, '').trim() : '';
+  const chip = target.closest('.chip');
+  const chipName = chip ? ((chip.querySelector('b') && chip.querySelector('b').innerText.trim()) || chip.innerText.trim().split('\n')[0]) : '';
+  const title = chipName && chipName !== label ? `${label} / ${chipName}` : label;
+  let purpose = '';
+  for (const [re, text] of LABEL_PURPOSE) {
+    if (re.test(label)) { purpose = text; break; }
+  }
+  if (!purpose) purpose = SECTION_PURPOSE[section] || desc || '用于查看当前浏览器可获取的真实参数。';
+  let msg = `${title}\n${purpose}`;
+  if (hint && !purpose.includes(hint)) msg += `（${hint}）`;
+  return msg;
 }
 
 async function copyText(text) {
@@ -1399,6 +1473,12 @@ function collapseAll() {
 }
 
 document.addEventListener('click', (e) => {
+  const cell = e.target.closest('.vcell');
+  if (cell && !e.target.closest('button, input, textarea, select')) {
+    const msg = valuePurpose(cell, e.target);
+    if (msg) showToast(msg, 4200, true);
+    if (!e.target.closest('a')) return;
+  }
   const btn = e.target.closest('button');
   if (btn) {
     if (btn.id === 'btn-copy-all') { copyAll(); return; }
@@ -1427,6 +1507,14 @@ document.addEventListener('click', (e) => {
     UI.open.add(id);
     d.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+});
+
+document.addEventListener('keydown', (e) => {
+  if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.classList.contains('vcell')) return;
+  if (e.target.closest('a, button, input, textarea, select')) return;
+  e.preventDefault();
+  const msg = valuePurpose(e.target, e.target);
+  if (msg) showToast(msg, 4200, true);
 });
 
 const searchInput = $('#q');
