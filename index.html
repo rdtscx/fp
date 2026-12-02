@@ -340,8 +340,8 @@ const SEC_DEFS = [
   { id: 'network', title: '网络', desc: '公网 IPv4 / IPv6、内网地址、在线状态与出口归属。' },
   { id: 'storage', title: '存储与 Cookie', desc: '本地存储、Cookie、IndexedDB 实测与配额。' },
   { id: 'permissions', title: '权限状态', desc: '浏览器记录的权限状态；未提供该 API 时不显示。' },
-  { id: 'features', title: 'API 特性', desc: '绿色为支持、灰色为不支持，括号内为支持数 / 检测数。' },
-  { id: 'css', title: 'CSS 能力', desc: '绿色为支持、灰色为不支持。' },
+  { id: 'features', title: 'API 特性', desc: '仅列出当前浏览器实际支持的能力；未支持项不展示。' },
+  { id: 'css', title: 'CSS 能力', desc: '仅列出当前浏览器实际支持的 CSS 能力；未支持项不展示。' },
   { id: 'plugins', title: '插件与 MIME', desc: '浏览器实际返回的插件和 MIME 类型。' },
   { id: 'webrtc', title: 'WebRTC 候选', desc: '未配置 STUN/TURN 时收集到的本地 ICE 候选；无候选时不显示。' },
   { id: 'page', title: '页面与性能', desc: '文档信息、安全上下文与导航时序。' },
@@ -764,15 +764,15 @@ function add(secId, label, value, source, opts) {
   let rawText = null;
   if (o.type === 'features') {
     const arr = Array.isArray(value) ? value : [];
-    const items = arr.filter(Boolean).map((x) => ({
+    const items = arr.filter((x) => x && x.ok === true).map((x) => ({
       ...x,
-      ok: x.ok === true,
+      ok: true,
       hint: o.hint || (secId === 'css' ? cssHint(x.name) : secId === 'screen' ? mediaHint(x.name) : featureHint(x.name))
     }));
     if (!items.length) return null;
     v = items;
-    total = arr.length;
-    supported = items.filter((x) => x.ok).length;
+    total = items.length;
+    supported = items.length;
   } else {
     v = clean(value);
     if (v === undefined) {
@@ -819,7 +819,7 @@ function renderRow(r) {
   const live = r.liveKey ? ` data-live="${esc(r.liveKey)}"` : '';
   const naCls = r.na ? ' na' : '';
   if (r.type === 'features') {
-    const ratio = r.total ? `<span class="ratio">${r.supported}/${r.total}</span>` : '';
+    const ratio = r.supported ? `<span class="ratio">${r.supported} 项${r.label.includes('媒体查询') ? '匹配' : '支持'}</span>` : '';
     return `<div class="row${naCls}"${live}><div class="k"><span class="label">${esc(r.label)}</span>${ratio}<span class="src">${esc(r.source)}</span></div><div class="vcell">${fmtValue(r.value, r)}</div></div>`;
   }
   const hint = r.hint ? `<div class="hint">${esc(r.hint)}</div>` : '';
@@ -1250,14 +1250,14 @@ function refreshLiveDom() {
       next = undefined;
     }
     if (row.type === 'features') {
-      const items = (Array.isArray(next) ? next : []).filter(Boolean).map((x) => ({
+      const items = (Array.isArray(next) ? next : []).filter((x) => x && x.ok === true).map((x) => ({
         ...x,
-        ok: x.ok === true,
+        ok: true,
         hint: x.hint || (secId === 'css' ? cssHint(x.name) : secId === 'screen' ? mediaHint(x.name) : featureHint(x.name))
       }));
       if (JSON.stringify(items) === JSON.stringify(row.value)) continue;
       row.value = items;
-      row.supported = items.filter((x) => x.ok).length;
+      row.supported = items.length;
     } else if (next === undefined) {
       const msg = (typeof raw === 'string' && raw.trim()) ? raw.trim() : null;
       if (row.na && row.rawText === msg) continue;
@@ -1856,7 +1856,7 @@ function collectScreen() {
     ['resolution: 2dppx', '(resolution: 2dppx)'],
     ['resolution: 3dppx', '(resolution: 3dppx)'],
   ];
-  liveRow('screen', 'scr-mq', '媒体查询匹配结果（✓=当前匹配）', 'window.matchMedia', () => mqs.map(([name, q]) => ({ name, ok: matchMedia(q).matches, expr: q })), { type: 'features' });
+  liveRow('screen', 'scr-mq', '媒体查询匹配结果（仅显示当前匹配）', 'window.matchMedia', () => mqs.map(([name, q]) => ({ name, ok: matchMedia(q).matches, expr: q })), { type: 'features' });
 
   SUMMARY.screen = `${s.width}×${s.height} CSS · DPR ${dprNow()}`;
 }
