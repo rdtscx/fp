@@ -474,18 +474,20 @@ const HINTS = [
   [/^已连接游戏手柄$/, '手柄状态'],
   [/^电池/, '电池状态'],
 
-  [/^screen\.width/, '屏幕尺寸'],
-  [/^screen\.avail$/, '可用屏幕区'],
+  [/^屏幕 CSS 尺寸/, 'CSS 像素'],
+  [/^屏幕物理像素/, '物理像素'],
+  [/^可用屏幕区/, '可用屏幕区'],
   [/^screen\.colorDepth$/, '颜色位深'],
   [/^screen\.pixelDepth$/, '像素位深'],
   [/^屏幕方向$/, '横竖屏状态'],
   [/^screen\.isExtended$/, '扩展屏状态'],
   [/^devicePixelRatio$/, '像素密度比'],
-  [/^innerWidth/, '视口尺寸'],
-  [/^outerWidth/, '窗口尺寸'],
-  [/^screenX/, '窗口位置'],
-  [/^scrollX/, '滚动位置'],
-  [/^文档滚动尺寸$/, '页面尺寸'],
+  [/^视口尺寸/, '含滚动条'],
+  [/^布局视口/, '不含滚动条'],
+  [/^浏览器窗口外框$/, '窗口尺寸'],
+  [/^窗口位置/, '窗口坐标'],
+  [/^滚动位置/, '滚动坐标'],
+  [/^页面滚动尺寸$/, '内容尺寸'],
   [/^visualViewport$/, '视觉视口'],
   [/^CSS 单位实测/, 'CSS 单位换算'],
   [/^媒体查询匹配结果/, '显示与偏好适配'],
@@ -714,18 +716,23 @@ function featureHint(name) {
 }
 
 function mediaHint(name) {
-  if (/prefers-color-scheme/.test(name)) return '深色模式';
+  if (/prefers-color-scheme:\s*dark/.test(name)) return '深色模式';
+  if (/prefers-color-scheme:\s*light/.test(name)) return '浅色模式';
+  if (/prefers-color-scheme:\s*no-preference/.test(name)) return '无颜色偏好';
   if (/prefers-reduced-motion/.test(name)) return '减少动画';
   if (/prefers-reduced-transparency/.test(name)) return '减少透明';
-  if (/prefers-contrast/.test(name)) return '高对比';
+  if (/prefers-contrast:\s*more/.test(name)) return '高对比';
+  if (/prefers-contrast:\s*less/.test(name)) return '低对比';
   if (/forced-colors/.test(name)) return '强制配色';
   if (/inverted-colors/.test(name)) return '反色模式';
   if (/color-gamut/.test(name)) return '色域范围';
+  if (/video-dynamic-range/.test(name)) return '视频动态范围';
   if (/dynamic-range/.test(name)) return '动态范围';
+  if (/any-pointer|any-hover/.test(name)) return '任意输入设备';
   if (/pointer|hover/.test(name)) return '指针方式';
   if (/display-mode/.test(name)) return '显示模式';
   if (/orientation/.test(name)) return '屏幕方向';
-  if (/resolution/.test(name)) return '屏幕分辨率';
+  if (/resolution/.test(name)) return '显示密度';
   if (/monochrome/.test(name)) return '单色屏';
   if (/scripting/.test(name)) return '脚本支持';
   if (/update/.test(name)) return '刷新速度';
@@ -1730,8 +1737,16 @@ function measureUnit(prop, value) {
 
 function collectScreen() {
   const s = window.screen;
-  liveRow('screen', 'scr-size', 'screen.width × height', 'screen.width / screen.height', () => `${screen.width} × ${screen.height}`);
-  liveRow('screen', 'scr-avail', 'screen.avail', 'screen.availWidth / availHeight / availLeft / availTop', () => {
+  const dprNow = () => Number(window.devicePixelRatio) || 1;
+  const cssScreen = () => `${s.width} × ${s.height}`;
+  const physicalScreen = () => {
+    const d = dprNow();
+    return `${Math.round(s.width * d)} × ${Math.round(s.height * d)}`;
+  };
+  liveRow('screen', 'scr-size', '屏幕 CSS 尺寸（screen.width × height）', 'screen.width / screen.height', cssScreen);
+  liveRow('screen', 'scr-physical', '屏幕物理像素（CSS × DPR）', 'screen.width × devicePixelRatio / screen.height × devicePixelRatio', physicalScreen);
+  liveRow('screen', 'scr-avail', '可用屏幕区（CSS px）', 'screen.availWidth / availHeight / availLeft / availTop', () => {
+    if (!(screen.availWidth > 0 && screen.availHeight > 0)) return null;
     const a = { width: screen.availWidth, height: screen.availHeight };
     if (typeof screen.availLeft === 'number') a.left = screen.availLeft;
     if (typeof screen.availTop === 'number') a.top = screen.availTop;
@@ -1739,17 +1754,45 @@ function collectScreen() {
   });
   add('screen', 'screen.colorDepth', s.colorDepth, 'screen.colorDepth');
   add('screen', 'screen.pixelDepth', s.pixelDepth, 'screen.pixelDepth');
-  liveRow('screen', 'scr-orient', '屏幕方向', 'screen.orientation', () => (screen.orientation ? `${screen.orientation.type} · ${screen.orientation.angle}°` : null));
+  liveRow('screen', 'scr-orient', '屏幕方向', 'screen.orientation（回退 window.orientation）', () => {
+    const so = screen.orientation;
+    if (so) return `${so.type} · ${so.angle}°`;
+    const a = window.orientation;
+    if (typeof a === 'number') return `${(a === 0 || a === 180) ? 'portrait' : 'landscape'} · ${a}°`;
+    return null;
+  });
   add('screen', 'screen.isExtended', typeof s.isExtended === 'boolean' ? s.isExtended : '不可用', 'screen.isExtended');
-  liveRow('screen', 'scr-dpr', 'devicePixelRatio', 'window.devicePixelRatio', () => devicePixelRatio);
-  liveRow('screen', 'scr-inner', 'innerWidth × innerHeight', 'window.innerWidth / innerHeight', () => `${innerWidth} × ${innerHeight}`);
-  liveRow('screen', 'scr-outer', 'outerWidth × outerHeight', 'window.outerWidth / outerHeight', () => `${outerWidth} × ${outerHeight}`);
-  liveRow('screen', 'scr-pos', 'screenX / screenY', 'window.screenX / screenY', () => `${screenX} / ${screenY}`);
-  liveRow('screen', 'scr-scroll', 'scrollX / scrollY', 'window.scrollX / scrollY', () => `${Math.round(scrollX)} / ${Math.round(scrollY)}`);
-  liveRow('screen', 'scr-doc', '文档滚动尺寸', 'documentElement.scrollWidth / scrollHeight', () => `${document.documentElement.scrollWidth} × ${document.documentElement.scrollHeight}`);
+  liveRow('screen', 'scr-dpr', 'devicePixelRatio', 'window.devicePixelRatio', dprNow);
+  liveRow('screen', 'scr-inner', '视口尺寸（含滚动条）', 'window.innerWidth / innerHeight', () => `${window.innerWidth} × ${window.innerHeight}`);
+  liveRow('screen', 'scr-client', '布局视口（不含滚动条）', 'documentElement.clientWidth / clientHeight', () => {
+    const de = document.documentElement;
+    return `${de.clientWidth} × ${de.clientHeight}`;
+  });
+  liveRow('screen', 'scr-outer', '浏览器窗口外框', 'window.outerWidth / outerHeight', () => {
+    const w = Number(window.outerWidth);
+    const h = Number(window.outerHeight);
+    return (w > 0 && h > 0) ? `${w} × ${h}` : null;
+  });
+  liveRow('screen', 'scr-pos', '窗口位置（screenX / screenY）', 'window.screenX / screenY（回退 screenLeft / screenTop）', () => {
+    const x = typeof window.screenX === 'number' ? window.screenX : window.screenLeft;
+    const y = typeof window.screenY === 'number' ? window.screenY : window.screenTop;
+    return (Number.isFinite(x) && Number.isFinite(y)) ? `${x} / ${y}` : null;
+  });
+  liveRow('screen', 'scr-scroll', '滚动位置（scrollX / scrollY）', 'window.scrollX / scrollY（回退 pageXOffset / pageYOffset）', () => {
+    const x = Number.isFinite(window.scrollX) ? window.scrollX : window.pageXOffset;
+    const y = Number.isFinite(window.scrollY) ? window.scrollY : window.pageYOffset;
+    return `${Math.round(x)} / ${Math.round(y)}`;
+  });
+  liveRow('screen', 'scr-doc', '页面滚动尺寸', 'documentElement / body 的 scrollWidth、scrollHeight 取大值', () => {
+    const de = document.documentElement;
+    const b = document.body;
+    const w = Math.max(de.scrollWidth, b ? b.scrollWidth : 0);
+    const h = Math.max(de.scrollHeight, b ? b.scrollHeight : 0);
+    return `${w} × ${h}`;
+  });
   liveRow('screen', 'scr-vv', 'visualViewport', 'window.visualViewport', () => {
     const vv = window.visualViewport;
-    if (!vv) return null;
+    if (!vv || !Number.isFinite(vv.width) || !Number.isFinite(vv.height)) return null;
     return {
       width: vv.width, height: vv.height, scale: vv.scale,
       offsetLeft: vv.offsetLeft, offsetTop: vv.offsetTop,
@@ -1809,7 +1852,7 @@ function collectScreen() {
   ];
   liveRow('screen', 'scr-mq', '媒体查询匹配结果（✓=当前匹配）', 'window.matchMedia', () => mqs.map(([name, q]) => ({ name, ok: matchMedia(q).matches, expr: q })), { type: 'features' });
 
-  SUMMARY.screen = `${s.width}×${s.height} · DPR ${devicePixelRatio}`;
+  SUMMARY.screen = `${s.width}×${s.height} CSS · DPR ${dprNow()}`;
 }
 
 function collectLocale() {
