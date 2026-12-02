@@ -819,9 +819,13 @@ function totalRows() {
 }
 
 // 浏览器拿不到的值一律不展示：既不留「不可用」占位，也不补造内容
-const UNMEASURED = /^(不可用|不支持|未能|未获取|未收集|未识别|未返回|无法|无（|未知（|（空|—)/;
+const UNMEASURED = /^(不可用|不支持|未能|未获取|未收集|未识别|未返回|无法|查询中|无（|未知（|（空|—)/;
 function isMeasured(r) {
   if (r.type === 'features') return Array.isArray(r.value) && r.value.length > 0;
+  if (Array.isArray(r.value)) {
+    if (!r.value.length) return false;
+    return r.value.some((v) => typeof v === 'string' ? !UNMEASURED.test(v.trim()) : true);
+  }
   if (r.value === null || r.value === undefined) return !!(r.rawText && !UNMEASURED.test(r.rawText));
   if (typeof r.value === 'string') return !UNMEASURED.test(r.value.trim());
   return true;
@@ -974,7 +978,7 @@ function renderHero() {
   const geo = IPSTATE.geo && typeof IPSTATE.geo === 'object' ? IPSTATE.geo : null;
   const ipv4 = (typeof IPSTATE.v4 === 'string' && isIPv4(IPSTATE.v4)) ? IPSTATE.v4 : null;
   const ipv6 = (typeof IPSTATE.v6 === 'string' && isIPv6(IPSTATE.v6)) ? IPSTATE.v6 : null;
-  const ipMain = ipv4 || ipv6 || '查询中';
+  const ipMain = ipv4 || ipv6 || null;
   const IP_LOOKUP_URL = 'https://www.iptoushi.com/';
   const ipAddrLink = (v, extraCls) => {
     if (!v) return null;
@@ -989,7 +993,7 @@ function renderHero() {
     ['GPU', SUMMARY.gpu],
     ['语言', SUMMARY.lang],
     ['网络IP', ipMain]
-  ];
+  ].filter((entry) => entry[1]);
   const minis = [
     ['Canvas', h.canvas], ['Audio', h.audio], ['WebGL', h.webgl],
     ['Fonts', h.fonts], ['Layout', h.layout]
@@ -1612,7 +1616,7 @@ async function collectBrowser() {
   }
 
   const tokens = parseBrowserTokens(ua);
-  add('browser', 'UA 中识别到的浏览器/应用', tokens.length ? tokens.map((t) => `${t.name} ${t.version}`.trim()) : ['未识别'], '解析 · userAgent');
+  if (tokens.length) add('browser', 'UA 中识别到的浏览器/应用', tokens.map((t) => `${t.name} ${t.version}`.trim()), '解析 · userAgent');
 
   const engine = detectEngine(ua, navigator.maxTouchPoints, uaHigh);
   add('browser', '渲染引擎', engine.detail, engine.basis);
@@ -1651,9 +1655,9 @@ function collectHardware() {
   SUMMARY.os = os.short;
 
   add('hardware', 'navigator.platform', navigator.platform, 'navigator.platform');
-  liveRow('hardware', 'hw-ipv4', '公网 IPv4', 'api.ipify.org', () => IPSTATE.v4 || '查询中');
-  liveRow('hardware', 'hw-ipv6', '公网 IPv6', 'api6.ipify.org', () => IPSTATE.v6 || '查询中');
-  liveRow('hardware', 'hw-lan', '本机网络 IP', 'WebRTC 本地候选（无 STUN）', () => IPSTATE.lan);
+  liveRow('hardware', 'hw-ipv4', '公网 IPv4', 'ipwho.is / api.ipify.org / api64.ipify.org', () => IPSTATE.v4 || '查询中');
+  liveRow('hardware', 'hw-ipv6', '公网 IPv6', 'ipwho.is / api6.ipify.org / api64.ipify.org', () => IPSTATE.v6 || '查询中');
+  liveRow('hardware', 'hw-lan', '本机内网 IP', 'WebRTC 本地候选（无 STUN）', () => IPSTATE.lan);
   if (uaHigh) {
     add('hardware', 'UA-CH platformVersion', uaHigh.platformVersion || '不可用', 'getHighEntropyValues(["platformVersion"])');
     add('hardware', 'CPU 架构', uaHigh.architecture || '不可用', 'getHighEntropyValues(["architecture"])');
@@ -2595,10 +2599,11 @@ function gatherLocalIPs() {
       if (!e.candidate) { finish(); return; }
       const addr = String(e.candidate.candidate).split(' ')[4];
       if (!addr || addr === '0.0.0.0' || addr === '::') return;
+      const isMdns = /\.local$/i.test(addr);
       const isPrivate = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(addr)
-        || /^(fe80:|f[cd][0-9a-f]{2}:)/i.test(addr)
-        || /\.local$/i.test(addr);
-      if (isPrivate) found.add(addr);
+        || /^(fe80:|f[cd][0-9a-f]{2}:)/i.test(addr);
+      // Chrome 默认把内网地址隐藏成随机 .local 主机名，这不是 IP，不能当成本机内网 IP
+      if (isPrivate && !isMdns) found.add(addr);
     };
     try {
       pc.createDataChannel('lan');
@@ -2690,9 +2695,9 @@ async function resolveNetwork(gen) {
 async function fetchPublicIpOnce(gen) {
   if (!ipRowsAdded) {
     ipRowsAdded = true;
-    liveRow('network', 'net-ipv4', '公网 IPv4', 'api.ipify.org / api64.ipify.org', () => IPSTATE.v4 || '查询中');
-    liveRow('network', 'net-ipv6', '公网 IPv6', 'api6.ipify.org / api64.ipify.org', () => IPSTATE.v6 || '查询中');
-    liveRow('network', 'net-lan', '本机网络 IP', 'WebRTC 本地候选（无 STUN）', () => IPSTATE.lan);
+    liveRow('network', 'net-ipv4', '公网 IPv4', 'ipwho.is / api.ipify.org / api64.ipify.org', () => IPSTATE.v4 || '查询中');
+    liveRow('network', 'net-ipv6', '公网 IPv6', 'ipwho.is / api6.ipify.org / api64.ipify.org', () => IPSTATE.v6 || '查询中');
+    liveRow('network', 'net-lan', '本机内网 IP', 'WebRTC 本地候选（无 STUN）', () => IPSTATE.lan);
     liveRow('network', 'net-geo', '出口归属地 / 运营商', 'ipwho.is / ipinfo.io / ip.sb / ipwhois.app / ipquery.io', () => IPSTATE.geo || '查询中');
   }
   await Promise.all([fetchIpv4(gen), fetchIpv6(gen), fetchLan(gen)]);
@@ -2701,10 +2706,15 @@ async function fetchPublicIpOnce(gen) {
 async function fetchIpv4(gen) {
   const ip = await ipifyIp('https://api.ipify.org?format=json');
   if (gen !== ipGen) return;
+  // 归属接口也返回 IP：以它为准，避免顶部“网络 IP”和地图归属对不上
+  const geoV4 = IPSTATE.geo && isIPv4(IPSTATE.geo.ip) ? IPSTATE.geo.ip : null;
+  if (geoV4) { IPSTATE.v4 = geoV4; publishIp(); return; }
   if (isIPv4(ip)) { IPSTATE.v4 = ip; publishIp(); return; }
   const fb = await ipifyIp('https://api64.ipify.org?format=json');
   if (gen !== ipGen) return;
-  if (isIPv4(fb)) { IPSTATE.v4 = fb; publishIp(); }
+  const geoV4Later = IPSTATE.geo && isIPv4(IPSTATE.geo.ip) ? IPSTATE.geo.ip : null;
+  if (geoV4Later) { IPSTATE.v4 = geoV4Later; publishIp(); }
+  else if (isIPv4(fb)) { IPSTATE.v4 = fb; publishIp(); }
   else if (isIPv6(fb) && !IPSTATE.v6) { IPSTATE.v6 = fb; publishIp(); }
 }
 
@@ -2713,7 +2723,10 @@ async function fetchIpv6(gen) {
     const ip = await ipifyIp('https://api6.ipify.org?format=json', 10000);
     if (gen !== ipGen) return;
     if (isIPv6(ip)) {
-      if (!IPSTATE.v6) { IPSTATE.v6 = ip; publishIp(); }
+      if (!(IPSTATE.geo && isIPv6(IPSTATE.geo.ip))) {
+        IPSTATE.v6 = ip;
+        publishIp();
+      }
       return;
     }
     if (attempt === 0) await new Promise((r) => setTimeout(r, 2000));
@@ -2780,10 +2793,9 @@ async function fetchGeoOnce(gen) {
     normalizeGeo(found);
     IPSTATE.geo = found;
     applyCarrier(found);
-    if (found.ip && !hasPublicIp()) {
-      if (isIPv4(found.ip)) IPSTATE.v4 = found.ip;
-      else if (isIPv6(found.ip)) IPSTATE.v6 = found.ip;
-    }
+    // 公网 IP 与归属地必须来自同一接口的同一次返回
+    if (found.ip && isIPv4(found.ip)) IPSTATE.v4 = found.ip;
+    else if (found.ip && isIPv6(found.ip)) IPSTATE.v6 = found.ip;
     publishIp();
     verifyCarrier(found, gen).catch(() => {});
     if (!Number.isFinite(found.lat) || !Number.isFinite(found.lon)) return;
